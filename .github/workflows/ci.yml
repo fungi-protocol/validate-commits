@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          fetch-depth: 2
       - uses: DeterminateSystems/nix-installer-action@33c9ab3ef95cd57c164d9d6eb1f9a46338538d41 # main
       - uses: DeterminateSystems/magic-nix-cache-action@55718cd9ebf1737a061487d5ada21abf31e99a98 # main
       # validate-commits validates its own repository. Pull requests are
@@ -33,12 +33,12 @@ jobs:
         if: github.event_name == 'merge_group'
         uses: ./
       - name: Run flake checks
-        run: nix flake check --no-update-lock-file --print-build-logs
+        run: nix flake check --no-update-lock-file --print-build-logs '.?shallow=1'
       - name: Build the coverage report
         if: github.event_name != 'merge_group'
         env:
           COVERAGE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           system=$(nix eval --raw --impure --expr builtins.currentSystem)
-          nix build --no-update-lock-file ".?rev=$COVERAGE_COMMIT#checks.$system.coverage" --out-link coverage
+          nix build --no-update-lock-file ".?rev=$COVERAGE_COMMIT&shallow=1#checks.$system.coverage" --out-link coverage
           test -s coverage/cobertura.xml
