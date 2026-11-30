@@ -1,0 +1,20 @@
+name: validate-commits
+description: >-
+  Run the flake checks of every commit in a pull request or merge group.
+author: Fungi contributors
+branding:
+  icon: check-circle
+  color: purple
+inputs:
+  revisions:
+    description: >-
+      Commits to validate, as X or A..B.
+    default: ""
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        REVISIONS: ${{ inputs.revisions }}
+        BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+      run: bash "$GITHUB_ACTION_PATH/action.sh"
