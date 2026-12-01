@@ -20,6 +20,7 @@
         nativeCheckInputs = [
           pkgs.nix
           pkgs.git
+          pkgs.cargo-mutants
         ];
       };
       cargoArtifacts = craneLib.buildDepsOnly commonArgs;
