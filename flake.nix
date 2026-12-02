@@ -22,7 +22,6 @@
         "x86_64-linux"
       ];
       imports = [
-        ./nix/apps/validate-commits-bootstrap
         ./nix/package.nix
         ./nix/toolchain.nix
         ./nix/treefmt.nix

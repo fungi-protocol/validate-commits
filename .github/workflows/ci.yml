@@ -17,23 +17,28 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          fetch-depth: 2
       - uses: DeterminateSystems/nix-installer-action@33c9ab3ef95cd57c164d9d6eb1f9a46338538d41 # main
       - uses: DeterminateSystems/magic-nix-cache-action@55718cd9ebf1737a061487d5ada21abf31e99a98 # main
-      - name: Validate commits
-        if: github.event_name != 'push'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
-        run: >-
-          nix run --no-update-lock-file .#validate-commits-bootstrap -- "$BASE_SHA..HEAD"
-      - name: Run flake checks on main
-        if: github.event_name == 'push'
-        run: nix flake check --no-update-lock-file --print-build-logs
+      # validate-commits validates its own repository. Pull requests are
+      # validated by the version on main, so a bug in a pull request's
+      # version can't make that pull request pass.
+      - name: Validate commits with the version on main
+        if: github.event_name == 'pull_request'
+        uses: fungi-protocol/validate-commits@main
+      # The merge queue reruns the validation with the updated version from
+      # the pull request, so the new code validates itself before it lands
+      # on main and starts validating every later pull request.
+      - name: Validate commits with the updated version
+        if: github.event_name == 'merge_group'
+        uses: ./
+      - name: Run flake checks
+        run: nix flake check --no-update-lock-file --print-build-logs '.?shallow=1'
       - name: Build the coverage report
         if: github.event_name != 'merge_group'
         env:
           COVERAGE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           system=$(nix eval --raw --impure --expr builtins.currentSystem)
-          nix build --no-update-lock-file ".?rev=$COVERAGE_COMMIT#checks.$system.coverage" --out-link coverage
+          nix build --no-update-lock-file ".?rev=$COVERAGE_COMMIT&shallow=1#checks.$system.coverage" --out-link coverage
           test -s coverage/cobertura.xml
