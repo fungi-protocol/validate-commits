@@ -16,3 +16,4 @@ if grep -v -e ' changed ' -e ' added ' "$TMPDIR/mutants"; then
   exit 1
 fi
 cp "$TMPDIR/mutants" "$out"
+exit 0
