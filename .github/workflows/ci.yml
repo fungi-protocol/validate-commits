@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  code-quality: write
 
 jobs:
   checks:
@@ -35,10 +36,21 @@ jobs:
       - name: Run flake checks
         run: nix flake check --no-update-lock-file --print-build-logs '.?shallow=1'
       - name: Build the coverage report
+        id: coverage
         if: github.event_name != 'merge_group'
         env:
           COVERAGE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           system=$(nix eval --raw --impure --expr builtins.currentSystem)
-          nix build --no-update-lock-file ".?rev=$COVERAGE_COMMIT&shallow=1#checks.$system.coverage" --out-link coverage
-          test -s coverage/cobertura.xml
+          report=$(nix build --no-update-lock-file --no-link --print-out-paths ".?rev=$COVERAGE_COMMIT&shallow=1#checks.$system.coverage")
+          echo "report=$report/cobertura.xml" >> "$GITHUB_OUTPUT"
+      # Pull requests from forks can't upload.
+      - name: Upload the coverage report
+        if: >-
+          steps.coverage.outputs.report != '' &&
+          (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: actions/upload-code-coverage@2b21a77928be8d5168c2b9581a67f2adbebacc52 # v1
+        with:
+          file: ${{ steps.coverage.outputs.report }}
+          language: Rust
+          label: code-coverage/cargo-llvm-cov
